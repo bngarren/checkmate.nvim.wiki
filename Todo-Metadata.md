@@ -17,6 +17,8 @@ This won't accomplish much, yet, other than checkmate now being able to recogniz
 
 Let's give it some basic functionality. First, how can we toggle the insertion/removal of this tag?
 
+#### Toggle behavior
+
 1. Provide a keymap for this specific metadata that will add/remove it using the `key` option
 2. Use commands or public API to manage it programatically
 
@@ -36,3 +38,35 @@ require("checkmate").toggle_metadata("due")
 ```
 or, via user commands:
 `:Checkmate metadata add due`, `:Checkmate metadata toggle due`, etc.
+
+Next, let's **define a default value** for when this tag is added to the todo.
+
+#### Default value
+
+Use the `get_value` option, passing a string or a function that returns a string.
+
+For a metadata that deals with static values, can simply use a default string:
+```lua
+-- opts.metadata
+priority = {
+  get_value = "medium"
+}
+```
+
+If you want a calculated default value:
+```lua
+-- opts.metadata
+due = {
+  get_value = function()
+    -- tomorrow's date (a very naive implementation)
+    local t = os.date("*t")
+    t.day = t.day + 1
+    local tomorrow = os.time(t)
+    return os.date("%m/%d/%y", tomorrow)
+  end
+}
+```
+
+Note, the `get_value` function does accept a [[context|metadata-context]] parameter that can provide relevant information about the todo item.
+
+# Metadata Context
