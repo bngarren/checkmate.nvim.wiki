@@ -1,7 +1,6 @@
 The metadata system adds simple `@tag(value)` items to todos while exposing a robust interface for user configuration.
 
-> [!INFO]
-> The following information applies to release 0.9+
+> ⚠️ The following information applies to release 0.9+
 
 ## Custom metadata (basic)
 To define custom metadata, simply add a new field to `config.metadata` table:
