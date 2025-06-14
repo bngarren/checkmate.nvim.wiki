@@ -1,5 +1,7 @@
 # checkmate.nvim
 
+* [[Metadata|metadata]] (how-to's and recipes)
+
 ## Integrations
 
 ### render-markdown.nvim
