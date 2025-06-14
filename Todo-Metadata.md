@@ -1,6 +1,9 @@
 The metadata system adds simple `@tag(value)` items to todos while exposing a robust interface for user configuration.
 
-## Add custom metadata
+> [!INFO]
+> The following information applies to release 0.9+
+
+## Custom metadata (basic)
 To define custom metadata, simply add a new field to `config.metadata` table:
 ```lua
 -- adds a @due tag
@@ -17,7 +20,7 @@ This won't accomplish much, yet, other than checkmate now being able to recogniz
 
 Let's give it some basic functionality. First, how can we toggle the insertion/removal of this tag?
 
-#### Toggle behavior
+### Toggle behavior
 
 1. Provide a keymap for this specific metadata that will add/remove it using the `key` option
 2. Use commands or public API to manage it programatically
@@ -41,7 +44,7 @@ or, via user commands:
 
 Next, let's **define a default value** for when this tag is added to the todo.
 
-#### Default value
+### Default value
 
 Use the `get_value` option, passing a string or a function that returns a string.
 
@@ -67,6 +70,227 @@ due = {
 }
 ```
 
-Note, the `get_value` function does accept a [[context|metadata-context]] parameter that can provide relevant information about the todo item.
+Note, the `get_value` function does accept a [context](#metadata-context) parameter that can provide relevant information about the todo item along with helper functions.
+
+This could allow you to to calculate an @elapsed time from a @started and @done tag:
+
+```lua
+-- opts.metadata
+-- assuming you have a 'started' and 'done' (which are defaults)
+elapsed = {
+  get_value = function(context)
+  local _, started_value = context.todo.get_metadata("started")
+  local _, done_value = context.todo.get_metadata("done")
+
+  -- Ensure your @started and @done tags store a consistent strptime format
+  if started_value and done_value then
+    local started_ts = vim.fn.strptime("%m/%d/%y %H:%M", started_value)
+    local done_ts = vim.fn.strptime("%m/%d/%y %H:%M", done_value)
+    -- convert to days
+    return string.format("%.1f d", (done_ts - started_ts) / 86400)
+  end
+  return ""
+}
+```
+
+### Style
+The metadata's style can be configured as a table or by passing a function that returns a table, which must be a highlight definition, see `vim.api.keyset.highlight`.
+
+Style the @done tag green:
+```lua
+-- opts.metadata
+done = {
+  style = { fg = "#96de7a" } -- green
+}
+```
+
+Style the @priority tag based on the current value:
+```lua
+done = {
+  style = function(context)
+  local value = context.value:lower()
+  if value == "high" then
+    return { fg = "#ff5555", bold = true }
+  elseif value == "medium" then
+    return { fg = "#ffb86c" }
+  elseif value == "low" then
+    return { fg = "#8be9fd" }
+  else -- fallback
+    return { fg = "#8be9fd" }
+  end
+end,
+}
+```
+The [context](#metadata-context) parameter provides info about the todo item, metadata, and exposes some helpers.
+
+## Custom metadata (advanced)
+
+### Completion and choices
+The metadata system supports completion for values, allowing you to define a set of choices that you can select from. This is particularly useful for tags with predefined options.
+
+Define a simple array of choices:
+```lua
+-- opts.metadata
+status = {
+  choices = { "backlog", "in-progress", "blocked", "review", "done" },
+  key = "<leader>Ts",
+}
+```
+
+You can then use `:Checkmate metadata select_value` cmd (or use keymap) to open a [picker UI](#metadata-pickers) and select from these values.
+
+#### Dynamic choices
+You can also use a function to generate choices dynamically, supporting both sync and async functions.
+
+Return the choices _synchronously_:
+```lua
+-- opts.metadata
+assignee = {
+  choices = function(context)
+    -- get git contributors
+    local contributors = vim.fn.systemlist("git log --format='%an' | sort -u")
+    return contributors
+  end,
+}
+```
+The [context](#metadata-context) parameter provides info about the todo item, metadata, and exposes some helpers.
+
+Or, even more powerfully, use an **_async_ pattern** for fetching choices 🤘
+
+Let's grab the remote branches.
+```lua
+-- opts.metadata
+branch = {
+  key = "<leader>Tb",
+  choices = function(context, callback)
+    local branches = {}
+    vim.fn.jobstart({ "git", "branch", "-r" }, {
+      on_stdout = function(_, data)
+        for _, line in ipairs(data) do
+          if line ~= "" then
+            local branch = line:match("origin/(.+)")
+            if branch then
+              table.insert(branches, branch)
+            end
+          end
+        end
+      end,
+      on_exit = function()
+        callback(branches)
+      end,
+    })
+  end,
+}
+```
+Note, that we pass the results through the **callback function**--we don't return them directly (as in the sync example).
+
+### Lifecycle callbacks
+React to metadata changes with `on_add` and `on_remove` callbacks. This enables workflows where metadata can trigger todo state changes or other actions.
+
+**Auto-check** on adding @done:
+```lua
+-- opts.metadata
+done = {
+  get_value = function()
+    return os.date("%m/%d/%y %H:%M")
+  end,
+  on_add = function(todo_item)
+    require("checkmate").set_todo_item(todo_item, "checked")
+  end,
+  on_remove = function(todo_item)
+    require("checkmate").set_todo_item(todo_item, "unchecked")
+  end,
+}
+```
+
+### Cursor and selection behavior
+Control where the cursor moves after inserting metadata with `jump_to_on_insert` and `select_on_insert`.
+
+```lua
+-- opts.metadata
+estimate = {
+  get_value = "0h",
+  jump_to_on_insert = "value",  -- Jump cursor to the value
+  select_on_insert = true,       -- Select the value for easy replacement
+}
+```
+This is particularly useful for tags where you always want to immediately edit the default value.
+
+### Sorting and Display Order
+Control the order in which metadata appears using `sort_order`:
+
+```lua
+-- opts.metadata
+priority = {
+  sort_order = 10,  -- Appears first
+},
+status = {
+  sort_order = 20,  -- Appears second
+},
+due = {
+  sort_order = 30,  -- Appears third
+}
+```
+
+## Metadata pickers
+`checkmate.nvim` provides an implementation for the following pickers:
+- [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
+- [snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)
+- [mini.nvim pick](https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-pick.md)
+
+A preferred picker can be designated in the plugin opts `ui.preferred_picker`
+
 
 # Metadata Context
+
+The following fields are available in the `checkmate.MetadataContext` table:
+- `name` - tag name
+- `value` - current value
+- `todo` - associated todo
+- `buffer` - buffer number
+
+<br>
+
+The `todo` table (see `checkmate.Todo`) provides access to some exposed todo item data and helper functions, as well as the entire internal representation via `_todo_item` for advanced use cases.
+
+# Best Practices
+
+- **Consistent date formats**: When using dates in metadata, stick to a consistent format across all tags for easier parsing and comparison.
+
+# Recipes
+
+## Context-aware metadata
+Create a metadata tag/value based on the todo's text (first line)
+
+```lua
+-- opts.metadata
+type = {
+  get_value = function(context)
+    local text = context.todo.text:lower()
+    
+    if text:match("bug") or text:match("fix") then
+      return "bug"
+    elseif text:match("feature") or text:match("implement") then
+      return "feature"
+    elseif text:match("refactor") then
+      return "refactor"
+    elseif text:match("doc") then
+      return "documentation"
+    else
+      return "task"
+    end
+  end,
+  choices = { "bug", "feature", "refactor", "documentation", "task", "chore" },
+  style = function(context)
+    local colors = {
+      bug = { fg = "#ff5555", bold = true },
+      feature = { fg = "#50fa7b" },
+      refactor = { fg = "#ff79c6" },
+      documentation = { fg = "#f1fa8c" },
+      task = { fg = "#8be9fd" },
+      chore = { fg = "#6272a4" }
+    }
+    return colors[context.value] or { fg = "#f8f8f2" }
+  end,
+}
+```
