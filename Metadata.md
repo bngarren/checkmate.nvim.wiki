@@ -32,18 +32,20 @@ due = {
 },
 ```
 
-Manage the metadata programatically:
+Or, manage the metadata programatically:
 ```lua
 require("checkmate").add_metadata("due")
 require("checkmate").remove_metadata("due")
 require("checkmate").toggle_metadata("due")
 ```
+
 or, via user commands:
 `:Checkmate metadata add due`, `:Checkmate metadata toggle due`, etc.
 
 Next, let's **define a default value** for when this tag is added to the todo.
 
 ### Default value
+The 'default value' is the value inserted into the metadata tag when it is added to the todo item.
 
 Use the `get_value` option, passing a string or a function that returns a string.
 
@@ -69,7 +71,7 @@ due = {
 }
 ```
 
-Note, the `get_value` function does accept a [context](#metadata-context) parameter that can provide relevant information about the todo item along with helper functions.
+Note, the `get_value` function also accepts a [context](#metadata-context) parameter that can provide relevant information about the todo item along with helper functions.
 
 This could allow you to to calculate an @elapsed time from a @started and @done tag:
 
@@ -93,7 +95,7 @@ elapsed = {
 ```
 
 ### Style
-The metadata's style can be configured as a table or by passing a function that returns a table, which must be a highlight definition, see `vim.api.keyset.highlight`.
+A metadata's style can be configured as a table or by passing a function that returns a table, which must be a highlight definition, see `vim.api.keyset.highlight`.
 
 Style the @done tag green:
 ```lua
@@ -103,7 +105,7 @@ done = {
 }
 ```
 
-Style the @priority tag based on the current value:
+Style the @priority tag based on its current value:
 ```lua
 done = {
   style = function(context)
@@ -156,7 +158,7 @@ The [context](#metadata-context) parameter provides info about the todo item, me
 
 Or, even more powerfully, use an **_async_ pattern** for fetching choices 🤘
 
-Let's grab the remote branches.
+Fetch the git remote branches:
 ```lua
 -- opts.metadata
 branch = {
@@ -181,10 +183,16 @@ branch = {
   end,
 }
 ```
-Note, that we pass the results through the **callback function**--we don't return them directly (as in the sync example).
+Note, that we pass the results through the **callback function**—we don't return them directly (as in the sync example).
 
 ### Lifecycle callbacks
-React to metadata changes with `on_add` and `on_remove` callbacks. This enables workflows where metadata can trigger todo state changes or other actions.
+React to metadata changes with `on_add`, `on_remove`, and `on_change` callbacks. This enables workflows where metadata can trigger todo state changes or other actions.
+
+- **on_add**: triggered when metadata is _first_ added to a todo
+- **on_change**: triggered when an existing metadata's value is changed (does not fire on initial add or removal)
+- **on_remove**: triggered when metadata is removed from a todo
+
+<br>
 
 **Auto-check** on adding @done:
 ```lua
@@ -214,6 +222,12 @@ estimate = {
 }
 ```
 This is particularly useful for tags where you always want to immediately edit the default value.
+
+### Navigation
+When the cursor is within a todo, you can quickly cycle through each metadata with:
+
+- Forward: `:Checkmate metadata jump_next` or `require("checkmate").jump_next_metadata`
+- Backward: `:Checkmate metadata jump_previous` or `require("checkmate").jump_previous_metadata`
 
 ### Sorting and Display Order
 Control the order in which metadata appears using `sort_order`:
@@ -259,7 +273,9 @@ The `todo` table (see `checkmate.Todo`) provides access to some exposed todo ite
 # Recipes
 
 ## Context-aware metadata
-Create a metadata tag/value based on the todo's text (first line)
+Create a metadata tag/value based on the todo's text (first line). 
+
+E.g., if "bug" string is in the todo text, use @type(bug) with associated styling when @type is inserted
 
 ```lua
 -- opts.metadata
