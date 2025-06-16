@@ -251,8 +251,26 @@ due = {
 - [snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)
 - [mini.nvim pick](https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-pick.md)
 
-A preferred picker can be designated in the plugin opts `ui.preferred_picker`
+A preferred picker can be designated in the plugin opts `ui.picker`.
 
+### Custom picker
+You can use your own picker implementation by passing a function for `ui.picker`:
+
+```lua
+opts = {
+  ui = {
+    picker = function(items, opts)
+      ---@type snacks.picker.ui_select
+      require("snacks").picker.select(items, {
+        -- ... plugin-specific opts
+      }, function(item)
+        opts.on_choice(item) -- << IMPORTANT!
+      end)
+    end
+  }
+}
+```
+Just make sure you call the `opts.on_choice` callback with the selected choice.
 
 # Metadata Context
 
