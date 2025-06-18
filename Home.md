@@ -43,3 +43,5 @@ keys = {
 ```
 The critical piece is that the filename must the `files` patten matcher in checkmate's config.
 
+> You could also use the default Snacks file naming logic and just ensure the checkmate `files` pattern includes that file. Snacks.scratch seems to save files with `.markdown` extension, so this could be one way.
+
