@@ -158,32 +158,33 @@ The [context](#metadata-context) parameter provides info about the todo item, me
 
 Or, even more powerfully, use an **_async_ pattern** for fetching choices 🤘
 
-Fetch the git remote branches:
+**Fetch git remote branches** (your implementation may vary):
 ```lua
 -- opts.metadata
 branch = {
   key = "<leader>Tb",
   choices = function(context, callback)
-    local branches = {}
-    vim.fn.jobstart({ "git", "branch", "-r" }, {
-      on_stdout = function(_, data)
-        for _, line in ipairs(data) do
-          if line ~= "" then
-            local branch = line:match("origin/(.+)")
-            if branch then
-              table.insert(branches, branch)
-            end
-          end
-        end
-      end,
-      on_exit = function()
-        callback(branches)
-      end,
-    })
-  end,
+  local out = vim.system({ "git", "branch", "-r", "--format=%(refname:short)" }):wait()
+
+  if out.code == 0 then
+    local items = vim.split(out.stdout, "\n", { trimempty = true })
+
+    items = vim.tbl_filter(function(branch)
+      return not branch:match("^origin/HEAD%s*->")
+    end, items)
+
+    items = vim.tbl_map(function(branch)
+      return branch:gsub("^origin/", "")
+    end, items)
+
+    callback(items)
+  else
+    callback({})
+  end
+end,
 }
 ```
-Note, that we pass the results through the **callback function**—we don't return them directly (as in the sync example).
+Note, that we pass the results through the **callback function**, though this _may_ not be necessary in all cases (such as this one) in which the `:wait()` runs synchronously.
 
 ### Lifecycle callbacks
 React to metadata changes with `on_add`, `on_remove`, and `on_change` callbacks. This enables workflows where metadata can trigger todo state changes or other actions.
@@ -327,3 +328,37 @@ type = {
   end,
 }
 ```
+
+## Git-based metadata
+
+### Get open issues
+```lua
+--- opts.metadata
+issue = {
+  choices = function(context, callback)
+    vim.system({
+      "curl",
+      "-sS",
+      "https://api.github.com/repos/bngarren/checkmate.nvim/issues?state=open",
+    }, { text = true }, function(out)
+      if out.code ~= 0 then
+        callback({})
+        return
+      end
+
+      local ok, issues = pcall(vim.json.decode, out.stdout)
+      if not ok or type(issues) ~= "table" then
+        callback({})
+        return
+      end
+
+      local result = vim.tbl_map(function(issue)
+        return string.format("#%d %s", issue.number, issue.title)
+      end, issues)
+
+      callback(result)
+    end)
+  end,
+}
+```
+> Since we use `vim.system()`'s callback parameter here, we must return the items via the `choices` function's callback rather than directly.
