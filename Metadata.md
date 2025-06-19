@@ -257,6 +257,7 @@ A preferred picker can be designated in the plugin opts `ui.picker`.
 ### Custom picker
 You can use your own picker implementation by passing a function for `ui.picker`:
 
+**snacks.nvim**:
 ```lua
 opts = {
   ui = {
@@ -269,6 +270,23 @@ opts = {
       end)
     end
   }
+}
+```
+
+**fzf-lua**:
+```lua
+opts = {
+  ui = {
+    picker = function(items, opts)
+      require("fzf-lua").fzf_exec(items, {
+        actions = {
+          ["default"] = function(selected)
+            opts.on_choice(selected[1])
+          end,
+        },
+      })
+    end,
+  },
 }
 ```
 Just make sure you call the `opts.on_choice` callback with the selected choice.
