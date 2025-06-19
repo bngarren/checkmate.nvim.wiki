@@ -380,3 +380,25 @@ issue = {
 }
 ```
 > Since we use `vim.system()`'s callback parameter here, we must return the items via the `choices` function's callback rather than directly.
+
+## Choose a project file
+
+A basic example of how you can choose a filename from your current project:
+```lua
+-- opts.metadata
+file = {
+  key = "<leader>Tmf",
+  choices = function(_, cb)
+    local project_root = vim.fs.root(0, ".git") or vim.uv.cwd() or ""
+    local items = vim.fs.find(function()
+      return true -- match all
+    end, { limit = math.huge, type = "file" })
+    items = vim.tbl_map(function(i)
+      return vim.fs.relpath(project_root, i)
+    end, items)
+    cb(items)
+  end,
+},
+
+
+```
