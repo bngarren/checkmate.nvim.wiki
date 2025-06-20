@@ -193,6 +193,8 @@ React to metadata changes with `on_add`, `on_remove`, and `on_change` callbacks.
 - **on_change**: triggered when an existing metadata's value is changed (does not fire on initial add or removal)
 - **on_remove**: triggered when metadata is removed from a todo
 
+> ⚠️ The lifecycle hooks currently only fire for programmatic changes, i.e. metadata changed by the API—**not** by the user modifying the buffer directly.
+
 <br>
 
 **Auto-check** on adding @done:
