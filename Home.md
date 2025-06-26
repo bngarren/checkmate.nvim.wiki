@@ -5,9 +5,23 @@
 ## Integrations
 
 ### render-markdown.nvim
-Since render-markdown is purely visual and doesn't modify buffer content, this minimizes interaction with checkmate. Additionally, checkmate converts Markdown checkboxes to a Unicode representation on buffer load, which prevents render-markdown from parsing these as typical 'task_list_markers' and thus prevents visual changes to checkboxes from render-markdown. This does mean that the checkbox styling from render-markdown can't be used with checkmate (should just rely on checkmate's own styling config).
+Since render-markdown is purely visual and doesn't modify buffer content, this minimizes interaction with checkmate. However, the following behavior may be desirable by users:
+* Disable `checkmate.nvim`'s todo markers (checkboxes) to allow `render-markdown.nvim` to correctly parse the raw Markdown and render them accordingly (via conceal)
+* Disable `render-markdown.nvim`'s checkbox rendering to prevent any unexpected interaction with `checkmate.nvim` (though this may not even be necessary if you are using custom, Unicode todo markers in checkmate—these aren't parsed/identified by render-markdown).
 
-If issues are present, one could simply disable the render-markdown checkboxes and allow checkmate to fully handle this styling:
+**To 'disable' checkmate's todo markers** (checkboxes), a current workaround is to simply set the `todo_markers` to regular Markdown, such as:
+```lua
+-- checkmate.Config
+todo_markers = {
+   unchecked = "[ ]",
+   checked = "[x]",
+},
+```
+In the future, this behavior will be more explicit via the config (more testing is needed).
+
+> This behavior is still being explored and tested; please submit bugs/issues with this approach.
+
+**To use `checkmate.nvim`'s native rendering and if you encounter issues with `render-markdown.nvim`**, you can disable the render-markdown checkboxes and allow checkmate to fully handle this styling:
 ```lua
 require('render-markdown').setup({
     checkbox = {
