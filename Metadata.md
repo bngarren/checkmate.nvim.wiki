@@ -164,24 +164,23 @@ Or, even more powerfully, use an **_async_ pattern** for fetching choices 🤘
 branch = {
   key = "<leader>Tb",
   choices = function(context, callback)
-  local out = vim.system({ "git", "branch", "-r", "--format=%(refname:short)" }):wait()
-
-  if out.code == 0 then
-    local items = vim.split(out.stdout, "\n", { trimempty = true })
-
-    items = vim.tbl_filter(function(branch)
-      return not branch:match("^origin/HEAD%s*->")
-    end, items)
-
-    items = vim.tbl_map(function(branch)
-      return branch:gsub("^origin/", "")
-    end, items)
-
-    callback(items)
-  else
-    callback({})
-  end
-end,
+    vim.system(
+      { "git", "branch", "-r", "--format=%(refname:short)" },
+      { text = true },
+      vim.schedule_wrap(function(res)
+        local items = {}
+        if res.code == 0 then
+          items = vim.tbl_filter(function(b)
+            return not b:match("^origin/HEAD")
+          end, vim.split(res.stdout, "\n", { trimempty = true }))
+          items = vim.tbl_map(function(b)
+            return b:gsub("^origin/", "")
+          end, items)
+        end
+        callback(items)
+      end)
+    )
+ end
 }
 ```
 Note, that we pass the results through the **callback function**, though this _may_ not be necessary in all cases (such as this one) in which the `:wait()` runs synchronously.
@@ -385,22 +384,43 @@ issue = {
 
 ## Choose a project file
 
-A basic example of how you can choose a filename from your current project:
+A basic example of how you can choose a filename from your current project. This is a coarse implementation of async behavior using `vim.defer_fn` to yield back to the event loop.
 ```lua
 -- opts.metadata
 file = {
   key = "<leader>Tmf",
   choices = function(_, cb)
-    local project_root = vim.fs.root(0, ".git") or vim.uv.cwd() or ""
-    local items = vim.fs.find(function()
-      return true -- match all
-    end, { limit = math.huge, type = "file" })
-    items = vim.tbl_map(function(i)
-      return vim.fs.relpath(project_root, i)
-    end, items)
-    cb(items)
+    local function scan_dir_async(path, items, on_done)
+      local ignore = { ".git" }
+      local it = vim.uv.fs_scandir(path)
+      if not it then
+        return on_done()
+      end
+      local function step()
+        local name, t = vim.uv.fs_scandir_next(it)
+        if not name then
+          return on_done()
+        end
+        local full = path .. "/" .. name
+        if t == "file" then
+          local short = vim.fn.fnamemodify(full, ":.")
+          table.insert(items, short)
+        elseif t == "directory" and not vim.tbl_contains(ignore, name) then
+          scan_dir_async(full, items, function()
+            vim.defer_fn(step, 0)
+          end)
+          return
+        end
+        vim.defer_fn(step, 0)
+      end
+      step()
+    end
+
+    local project_root = vim.fs.root(0, ".git") or vim.loop.cwd()
+    local items = {}
+    scan_dir_async(project_root, items, function()
+      cb(items)
+    end)
   end,
-},
-
-
+}
 ```
