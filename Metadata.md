@@ -247,7 +247,7 @@ due = {
 }
 ```
 
-## Metadata pickers
+# Metadata pickers
 `checkmate.nvim` provides an implementation for the following pickers:
 - [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
 - [snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)
@@ -255,7 +255,7 @@ due = {
 
 A preferred picker can be designated in the plugin opts `ui.picker`.
 
-### Custom picker
+## Custom picker
 You can use your own picker implementation by passing a function for `ui.picker`:
 
 **snacks.nvim**:
