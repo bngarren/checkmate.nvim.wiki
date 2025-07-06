@@ -285,12 +285,19 @@ opts = {
             opts.on_choice(selected[1])
           end,
         },
+        winopts = {
+          on_close = function()
+            opts.on_choice(nil)
+          end,
+        },
       })
     end,
   },
 }
 ```
 Just make sure you call the `opts.on_choice` callback with the selected choice.
+
+> With `fzf-lua`, can also register it as the UI for `vim.ui.select` with `require("fzf-lua").register_ui_select()`
 
 # Metadata Context
 
