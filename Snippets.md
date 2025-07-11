@@ -1,6 +1,6 @@
 > Snippets API is available in v0.10+
 
-Integration with a snippet engine, e.g. [LuaSnip](https://github.com/L3MON4D3/LuaSnip) an amplify your checkmate.nvim workflow.
+Integration with a snippet engine, e.g. [LuaSnip](https://github.com/L3MON4D3/LuaSnip) can amplify your checkmate.nvim workflow.
 
 Instead of having to manually create write combinations of text and metadata that you may use often, you can define snippets to quickly insert 'templated' todo items, saving keystrokes and maintaining consistency.
 
