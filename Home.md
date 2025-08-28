@@ -59,3 +59,6 @@ The critical piece is that the filename must the `files` patten matcher in check
 
 > You could also use the default Snacks file naming logic and just ensure the checkmate `files` pattern includes that file. Snacks.scratch seems to save files with `.markdown` extension, so this could be one way.
 
+## Undo Behavior
+**Persistent undo:** Disabled for Checkmate-managed buffers. Checkmate keeps Unicode in the buffer but saves Markdown to disk; Neovim only restores undo histories that match the exact file bytes, so cross-session undo would be inconsistent. Normal in-session undo/redo works as expected. This is simply a limitation of Checkmate's design.
+
