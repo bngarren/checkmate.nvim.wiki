@@ -9,12 +9,16 @@ Since render-markdown is purely visual and doesn't modify buffer content, this m
 * Disable `checkmate.nvim`'s todo markers (checkboxes) to allow `render-markdown.nvim` to correctly parse the raw Markdown and render them accordingly (via conceal)
 * Disable `render-markdown.nvim`'s checkbox rendering to prevent any unexpected interaction with `checkmate.nvim` (though this may not even be necessary if you are using custom, Unicode todo markers in checkmate—these aren't parsed/identified by render-markdown).
 
-**To 'disable' checkmate's todo markers** (checkboxes), a current workaround is to simply set the `todo_markers` to regular Markdown, such as:
+**To 'disable' checkmate's todo markers** (checkboxes), a current workaround is to simply set the `markers` to regular Markdown, such as:
 ```lua
 -- checkmate.Config
-todo_markers = {
-   unchecked = "[ ]",
-   checked = "[x]",
+todo_states = {
+  unchecked = {
+    marker = "[ ]",
+  },
+  checked = {
+    marker = "[x]",
+  }
 },
 ```
 In the future, this behavior will be more explicit via the config (more testing is needed).
