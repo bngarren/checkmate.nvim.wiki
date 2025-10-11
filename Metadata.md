@@ -255,6 +255,54 @@ due = {
 
 A preferred picker can be designated in the plugin opts `ui.picker`.
 
+```lua
+-- `ui.picker` examples
+
+-- 1. Auto-detect (recommended default)
+-- Tries telescope → snacks → mini → native vim.ui.select
+opts = {
+  ui = {
+    picker = nil, -- or simply omit the key
+  }
+}
+
+-- 2. Force specific picker
+opts = {
+  ui = {
+    picker = "telescope", -- or "snacks", "mini"
+  }
+}
+
+-- 3. Use native vim.ui.select only
+-- This respects any globally registered picker (like fzf-lua or snacks)
+opts = {
+  ui = {
+    picker = false,
+  }
+}
+
+-- 4. Custom picker function
+opts = {
+  ui = {
+    picker = function(items, opts)
+      -- Custom implementation
+      -- Must call opts.on_choice(item, idx) when user selects
+      -- Should call opts.on_choice(nil, nil) on cancellation
+    end
+  }
+}
+
+-- 5. Integration with global ui_select
+-- If a picker plugin registers the global vim.ui.select...
+
+-- Then set Checkmate to use native (which will use the registered ui):
+opts = {
+  ui = {
+    picker = false, -- Uses vim.ui.select (which has been replaced)
+  }
+}
+```
+
 ## Custom picker
 You can use your own picker implementation by passing a function for `ui.picker`:
 
@@ -275,6 +323,7 @@ opts = {
 ```
 
 **fzf-lua**:
+As a demonstration...It is simpler to register as UI for `vim.ui.select` with `require("fzf-lua").register_ui_select()`
 ```lua
 opts = {
   ui = {
@@ -296,8 +345,6 @@ opts = {
 }
 ```
 Just make sure you call the `opts.on_choice` callback with the selected choice.
-
-> With `fzf-lua`, can also register it as the UI for `vim.ui.select` with `require("fzf-lua").register_ui_select()`
 
 # Metadata Context
 
