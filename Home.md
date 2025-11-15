@@ -1,15 +1,16 @@
-# checkmate.nvim
-
 * [[Metadata|metadata]] (how-to's and recipes)
 
-## Integrations
+# Integrations
 
-### render-markdown.nvim
-Since render-markdown is purely visual and doesn't modify buffer content, this minimizes interaction with checkmate. However, the following behavior may be desirable by users:
-* Disable `checkmate.nvim`'s todo markers (checkboxes) to allow `render-markdown.nvim` to correctly parse the raw Markdown and render them accordingly (via conceal)
-* Disable `render-markdown.nvim`'s checkbox rendering to prevent any unexpected interaction with `checkmate.nvim` (though this may not even be necessary if you are using custom, Unicode todo markers in checkmate—these aren't parsed/identified by render-markdown).
+## Markdown plugins
+`checkmate.nvim` is generally compatible with popular Markdown renderer plugins—minor tweaks to configs are occasionally needed based on individual preferences.
 
-**To 'disable' checkmate's todo markers** (checkboxes), a current workaround is to simply set the `markers` to regular Markdown, such as:
+> In general, `checkmate.nvim` will convert Markdown checkboxes to an in-buffer, Unicode-like representation (☐, ✔, ⊝, etc), which effectively isolates Checkmate as the stylistic owner of these lines (since the other plugins likely only parse Markdown `[ ] or [x]`).
+
+If you'd like another plugin to maintain stylistic control of the checkbox/todo lines, tell `checkmate.nvim` to only use Markdown representation. This keeps the in-buffer and on-disk representation pure Markdown, allowing other plugins to parse and apply their logic/styling.
+
+### Disable checkmate styling
+1. In `todo_states` opt, set the `marker` of the default unchecked and checked states to regular Markdown:
 ```lua
 -- checkmate.Config
 todo_states = {
@@ -21,19 +22,40 @@ todo_states = {
   }
 },
 ```
-In the future, this behavior will be more explicit via the config (more testing is needed).
 
-> This behavior is still being explored and tested; please submit bugs/issues with this approach.
-
-**To use `checkmate.nvim`'s native rendering and if you encounter issues with `render-markdown.nvim`**, you can disable the render-markdown checkboxes and allow checkmate to fully handle this styling:
+2. To disable `checkmate.nvim` highlight groups, set `style` to false.
 ```lua
-require('render-markdown').setup({
-    checkbox = {
-        enabled = false
-    }
-})
+-- checkmate.Config
+style = false
+```
+When false, `checkmate.nvim` highlights are not registered, including those defined in `metadata.style`.
+
+### Disable external plugin styling/functionality
+Alternatively, you can use a Markdown renderer plugin but specifically ignore checkboxes to allow `checkmate.nvim` to handle all functionality and styling for this domain.
+
+**`render-markdown.nvim`** (_verified as of v8.9.0_)
+```lua
+-- in setup() or opts table
+{
+  checkbox = {
+      enabled = false
+  }
+}
 ```
 
+**`markview.nvim`** (_verified as of v27.0.0_)
+```lua
+-- in setup() or opts table
+{
+  markdown_inline = {
+    checkboxes = {
+      enable = false
+    }
+  }
+}
+```
+
+## Other plugins
 ### snacks.nvim
 You can easily use checkmate with a `scratch` buffer via the following strategy:
 
@@ -63,6 +85,6 @@ The critical piece is that the filename must the `files` patten matcher in check
 
 > You could also use the default Snacks file naming logic and just ensure the checkmate `files` pattern includes that file. Snacks.scratch seems to save files with `.markdown` extension, so this could be one way.
 
-## Undo Behavior
+# Undo Behavior
 **Persistent undo:** Disabled for Checkmate-managed buffers. Checkmate keeps Unicode in the buffer but saves Markdown to disk; Neovim only restores undo histories that match the exact file bytes, so cross-session undo would be inconsistent. Normal in-session undo/redo works as expected. This is simply a limitation of Checkmate's design.
 

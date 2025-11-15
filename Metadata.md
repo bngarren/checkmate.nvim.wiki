@@ -1,7 +1,5 @@
 The metadata system adds simple `@tag(value)` items to todos while exposing a robust interface for user configuration.
 
-> ⚠️ The following information applies to release 0.9+
-
 ## Custom metadata (basic)
 To define custom metadata, simply add a new field to `config.metadata` table:
 ```lua
@@ -183,7 +181,6 @@ branch = {
  end
 }
 ```
-Note, that we pass the results through the **callback function**, though this _may_ not be necessary in all cases (such as this one) in which the `:wait()` runs synchronously.
 
 ### Lifecycle callbacks
 React to metadata changes with `on_add`, `on_remove`, and `on_change` callbacks. This enables workflows where metadata can trigger todo state changes or other actions.
@@ -203,11 +200,11 @@ done = {
   get_value = function()
     return os.date("%m/%d/%y %H:%M")
   end,
-  on_add = function(todo_item)
-    require("checkmate").set_todo_item(todo_item, "checked")
+  on_add = function(todo)
+    require("checkmate").set_todo_state(todo, "checked")
   end,
   on_remove = function(todo_item)
-    require("checkmate").set_todo_item(todo_item, "unchecked")
+    require("checkmate").set_todo_state(todo, "unchecked")
   end,
 }
 ```
@@ -248,7 +245,47 @@ due = {
 ```
 
 # Metadata pickers
-`checkmate.nvim` provides an implementation for the following pickers:
+
+As of _v0.12_, Checkmate offers two options for picker-based selection and update of a metadata's value:
+
+1. Use the plugin's own `picker` implementation populated from the metadata's `choices` table or function return value. (**default**) 
+   - The key here is that the selection options are derived from the metadata's `choices` field (defined in the config).
+2. Call an arbitrary `custom_picker` function to generate the potential values and pass the selection back to Checkmate to update the metadata
+   - Here the selection options are derived from custom code at runtime, allowing external plugins to generate the possible values.
+
+Both options are accessible via the public API:
+```lua
+require("checkmate").select_metadata_value(opts)
+```
+
+By default, the above code will use the values from the metadata's `choices` field (defined in your config) and the plugin's `picker` (defined in `ui.picker`). 
+
+In contrast, the below code passes a `custom_picker` opt and calls the `complete` callback with the value that will be used to update the metadata.
+
+```lua
+require("checkmate").select_metadata_value({
+  custom_picker = function(context, complete)
+    -- Call some code that generates potential values...
+    -- Then make your selection:
+    complete(value)
+  end
+})
+```
+
+See below for some additional explanation and examples.
+
+### Which to choose?
+- If potential values for your metadata are relatively simple to obtain, i.e., you can list them in a table or write your own `choices` function, then using the plugin's `picker` is probaby simplest. The `picker` UI can still be customized to use an external plugin, such as snacks, mini.pick, fzf-lua, etc.
+
+- If you'd like to generate potential values from a more complex implementation, such as using an external, specialized plugin (e.g., a dedicated fuzzy finder), then you should use the `custom_picker` function and use the provided callback to update the metadata.
+
+## Using `choices` (option 1)
+
+First, ensure that your metadata definition (in your config) defines a `choices` field (either a list or a function that returns a list). I.e., `string[]|checkmate.ChoicesFn`. See [Recipes](#recipes) below for some examples.
+
+Then, configure the picker, if you desire:
+
+`checkmate.nvim` provides default implementations for the following pickers:
 - [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
 - [snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)
 - [mini.nvim pick](https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-pick.md)
@@ -258,7 +295,7 @@ A preferred picker can be designated in the plugin opts `ui.picker`.
 ```lua
 -- `ui.picker` examples
 
--- 1. Auto-detect (recommended default)
+-- 1. Auto-detect (default)
 -- Tries telescope → snacks → mini → native vim.ui.select
 opts = {
   ui = {
@@ -269,82 +306,59 @@ opts = {
 -- 2. Force specific picker
 opts = {
   ui = {
-    picker = "telescope", -- or "snacks", "mini"
+    picker = "snacks", -- or "telescope", "mini"
   }
 }
 
--- 3. Use native vim.ui.select only
--- This respects any globally registered picker (like fzf-lua or snacks)
+-- 3. Use native vim.ui.select
+-- For external plugins that register on the vim.ui.select,
+-- this is also how you would use that picker
 opts = {
   ui = {
-    picker = false,
-  }
-}
-
--- 4. Custom picker function
-opts = {
-  ui = {
-    picker = function(items, opts)
-      -- Custom implementation
-      -- Must call opts.on_choice(item, idx) when user selects
-      -- Should call opts.on_choice(nil, nil) on cancellation
-    end
-  }
-}
-
--- 5. Integration with global ui_select
--- If a picker plugin registers the global vim.ui.select...
-
--- Then set Checkmate to use native (which will use the registered ui):
-opts = {
-  ui = {
-    picker = false, -- Uses vim.ui.select (which has been replaced)
+    picker = "select",
   }
 }
 ```
-
-## Custom picker
-You can use your own picker implementation by passing a function for `ui.picker`:
-
-**snacks.nvim**:
-```lua
-opts = {
-  ui = {
-    picker = function(items, opts)
-      ---@type snacks.picker.ui_select
-      require("snacks").picker.select(items, {
-        -- ... plugin-specific opts
-      }, function(item)
-        opts.on_choice(item) -- << IMPORTANT!
-      end)
-    end
-  }
-}
-```
+### Register with ui select
+Some picker plugins can utilize the native vim.ui.select.
 
 **fzf-lua**:
-As a demonstration...It is simpler to register as UI for `vim.ui.select` with `require("fzf-lua").register_ui_select()`
+
+`require("fzf-lua").register_ui_select()`
+
+Checkmate config:
 ```lua
 opts = {
   ui = {
-    picker = function(items, opts)
-      require("fzf-lua").fzf_exec(items, {
-        actions = {
-          ["default"] = function(selected)
-            opts.on_choice(selected[1])
-          end,
-        },
-        winopts = {
-          on_close = function()
-            opts.on_choice(nil)
-          end,
-        },
-      })
-    end,
-  },
+    picker = "select"
+  }
 }
 ```
-Just make sure you call the `opts.on_choice` callback with the selected choice.
+
+
+## Using `custom_picker` (option 2)
+
+The custom_picker function has the following signature:
+`fun(context: checkmate.MetadataContext, complete: fun(value: string?))`. See [Metadata Context](#metadata-context).
+
+The below example shows how to use a snacks.nvim files picker to update a metadata value.
+
+```lua
+require("checkmate").select_metadata_value({
+  custom_picker = function(ctx, complete)
+    require("snacks").picker.files({
+      confirm = function(picker, item)
+        if item then
+          vim.schedule(function()
+            complete(item.text)
+          end)
+        end
+        picker:close()
+      end,
+    })
+  end,
+})
+```
 
 # Metadata Context
 
@@ -356,7 +370,7 @@ The following fields are available in the `checkmate.MetadataContext` table:
 
 <br>
 
-The `todo` table (see `checkmate.Todo`) provides access to some exposed todo item data and helper functions, as well as the entire internal representation via `_todo_item` for advanced use cases.
+The `todo` table (see `checkmate.Todo`) provides access to some exposed todo item data and helper functions, as well as the entire internal representation via `_todo_item` (not guaranteed to be stable).
 
 # Best Practices
 
