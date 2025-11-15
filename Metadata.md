@@ -203,7 +203,7 @@ done = {
   on_add = function(todo)
     require("checkmate").set_todo_state(todo, "checked")
   end,
-  on_remove = function(todo_item)
+  on_remove = function(todo)
     require("checkmate").set_todo_state(todo, "unchecked")
   end,
 }
