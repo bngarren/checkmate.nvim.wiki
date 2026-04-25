@@ -1,5 +1,8 @@
 * [[Metadata|metadata]] (how-to's and recipes)
 
+# FAQ
+- **How to disable all keymaps?** To disable the default keymaps, set the `keys` field in the config to false. To disable any keys defined for metadata, also set the `use_metadata_keymaps` to false.
+
 # Integrations
 
 ## Markdown plugins
